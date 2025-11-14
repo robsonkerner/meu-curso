@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Quiz UNIS São Lourenço</title>
+    <style>
+        :root{--bg:#0d0d0d;--card:#1a1a1a;--muted:#cfcfcf;--accent:#4dabf7;--success:#7bed9f;--btn:#1e88e5;}
+        *{box-sizing:border-box}
+        body{font-family:Arial, sans-serif;background:var(--bg);color:var(--muted);display:flex;justify-content:center;align-items:center;height:100vh;margin:0;padding:20px;text-align:center;}
+        #container{width:100%;max-width:760px;padding:28px;}
+        #card{background:var(--card);padding:30px;border-radius:18px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,0.6);position:relative;overflow:hidden;}
+        h1,h2{margin:0 0 16px 0}
+        p{margin:0 0 18px 0;color:#bfbfbf}
+        button{padding:12px 22px;border:none;border-radius:12px;font-size:16px;cursor:pointer;margin:8px;color:white}
+        .play{background:linear-gradient(90deg,var(--btn),#2b9cff);font-size:20px;padding:14px 34px;border-radius:16px;display:inline-flex;align-items:center;gap:10px;box-shadow:0 8px 20px rgba(30,136,229,0.12)}
+        .opt{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:14px 18px;border-radius:12px;min-width:220px;text-align:left}
+        .opt:hover{background:rgba(255,255,255,0.02)}
+        .course{font-size:44px;font-weight:700;color:var(--accent);margin:14px 0}
+        .voucher{background:rgba(255,255,255,0.03);padding:18px;margin-top:18px;border-radius:12px;font-size:18px;color:#e9e9e9}
+        #buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:6px}
+        #startScreen{padding:20px}
+        .muted-small{font-size:14px;color:#a9a9a9}
+        @keyframes float{0%{transform:translateY(0px)}50%{transform:translateY(-8px)}100%{transform:translateY(0px)}}
+        @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+        .hero-title{font-size:36px;color:var(--accent);animation:float 3s ease-in-out infinite}
+        .play{animation:pulse 2s infinite}
+        @media(max-width:520px){.opt{min-width:100%;font-size:15px}.course{font-size:34px}.hero-title{font-size:28px}}
+    </style>
+</head>
+<body>
+<div id="container">
+    <div id="card">
+        <div id="startScreen">
+            <h1 class="hero-title">O que eu quero ser quando crescer?</h1>
+            <p class="muted-small">Descubra agora em poucos cliques. Resultado com voucher de 20%!</p>
+            <div style="margin-top:22px">
+                <button class="play" id="playBtn" aria-label="Jogar agora">▶ Jogar Agora</button>
+            </div>
+            <p style="margin-top:18px;color:#9f9f9f;font-size:14px">Duração: ~1 minuto — Responda com sinceridade</p>
+        </div>
+
+        <div id="app" style="display:none;">
+            <h2 id="counter"></h2>
+            <p id="question"></p>
+            <div id="buttons"></div>
+        </div>
+
+        <div id="resultArea" style="display:none;"></div>
+    </div>
+</div>
+
+<canvas id="confettiCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;display:none;"></canvas>
+
+<script>
+    /* --- Perguntas e mensagens --- */
+    const questions = [
+        { q: "O que mais combina com você?", a: [
+                { t: "Cuidar da aparência e autoestima das pessoas", v: "estetica" },
+                { t: "Estimular saúde, movimento e qualidade de vida", v: "educacao_fisica" },
+                { t: "Criar sistemas, apps e resolver problemas lógicos", v: "ads" },
+                { t: "Gerenciar equipes ou empreender", v: "adm" }
+            ]},
+        { q: "Qual destas atividades te agrada mais?", a: [
+                { t: "Aconselhar e entender sentimentos", v: "psicologia" },
+                { t: "Ensinar crianças e facilitar aprendizagem", v: "pedagogia" },
+                { t: "Organizar finanças e números", v: "contabeis" },
+                { t: "Cuidar da recuperação física de alguém", v: "fisioterapia" }
+            ]},
+        { q: "Onde você se vê trabalhando?", a: [
+                { t: "Clínicas de beleza ou estética", v: "estetica" },
+                { t: "Academias, clubes ou escolas esportivas", v: "educacao_fisica" },
+                { t: "Startups e equipes de tecnologia", v: "ads" },
+                { t: "Empresas e setores administrativos", v: "adm" }
+            ]},
+        { q: "O que te motiva?", a: [
+                { t: "Ajudar pessoas a superar desafios emocionais", v: "psicologia" },
+                { t: "Transformar vidas pela educação", v: "pedagogia" },
+                { t: "Manter a ordem através de controles financeiros", v: "contabeis" },
+                { t: "Restaurar movimento e bem-estar físico", v: "fisioterapia" }
+            ]}
+    ];
+
+    const messages = {
+        estetica: "Você vai elevar a autoestima das pessoas e transformar histórias!",
+        educacao_fisica: "Você vai inspirar movimento, saúde e qualidade de vida!",
+        ads: "Você vai inovar e criar as ferramentas do futuro!",
+        adm: "Você vai liderar equipes e construir negócios incríveis!",
+        contabeis: "Você vai organizar o mundo através dos números!",
+        psicologia: "Você vai entender o mundo e ajudar a torná-lo um lugar melhor!",
+        fisioterapia: "Você vai cuidar de vidas e devolver movimento e esperança!",
+        pedagogia: "Você vai transformar gerações através da educação!"
+    };
+
+    /* --- Estado --- */
+    let step = 0;
+    const score = { estetica:0, educacao_fisica:0, ads:0, adm:0, contabeis:0, psicologia:0, fisioterapia:0, pedagogia:0 };
+
+    /* --- Elementos --- */
+    const startScreen = document.getElementById('startScreen');
+    const app = document.getElementById('app');
+    const resultArea = document.getElementById('resultArea');
+    const counterEl = document.getElementById('counter');
+    const questionEl = document.getElementById('question');
+    const buttonsEl = document.getElementById('buttons');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const playBtn = document.getElementById('playBtn');
+
+    /* --- Inicialização do botão play --- */
+    playBtn.addEventListener('click', startQuiz);
+
+    /* --- Funções --- */
+    function startQuiz(){
+        // reset estado
+        for (let k in score) score[k]=0;
+        step = 0;
+        startScreen.style.display = 'none';
+        resultArea.style.display = 'none';
+        app.style.display = 'block';
+        renderQuestion();
+    }
+
+    function renderQuestion(){
+        counterEl.textContent = `Pergunta ${step + 1} de ${questions.length}`;
+        questionEl.textContent = questions[step].q;
+        buttonsEl.innerHTML = '';
+        questions[step].a.forEach(opt=>{
+            const b = document.createElement('button');
+            b.className = 'opt';
+            b.textContent = opt.t;
+            b.onclick = ()=> handleAnswer(opt.v);
+            buttonsEl.appendChild(b);
+        });
+    }
+
+    function handleAnswer(course){
+        if (score.hasOwnProperty(course)) score[course]++;
+        step++;
+        if (step < questions.length) {
+            setTimeout(renderQuestion, 160);
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult(){
+        app.style.display = 'none';
+        resultArea.style.display = 'block';
+        // escolhe o curso com maior pontuação
+        const best = Object.entries(score).sort((a,b)=> b[1]-a[1] )[0][0];
+        const message = messages[best] || "Você está pronto para grandes conquistas!";
+        resultArea.innerHTML = `
+        <h1 style="color:var(--accent)">Seu curso ideal é:</h1>
+        <div class="course">${best.replace(/_/g,' ')}</div>
+        <p style="font-size:18px;margin-top:-8px;color:#dcdcdc">${message}</p>
+        <div class="voucher">
+          🎉 Parabéns! Você ganhou <b>20% de bolsa</b>!<br><br>
+          Procure a secretaria e apresente o código:<br>
+          <span style="font-size:28px;font-weight:700;color:var(--success)">#queroserunis20</span>
+        </div>
+      `;
+        startConfetti();
+    }
+
+    function startConfetti(){
+        confettiCanvas.style.display = 'block';
+        const canvas = confettiCanvas;
+        const ctx = canvas.getContext('2d');
+        function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        resize(); window.addEventListener('resize', resize);
+
+        const pieces = [];
+        const colors = ['#ff6b6b','#feca57','#48dbfb','#5f27cd','#54a0ff','#1dd1a1','#f368e0'];
+        for(let i=0;i<140;i++){
+            pieces.push({
+                x: Math.random()*canvas.width,
+                y: Math.random()*canvas.height - canvas.height,
+                r: Math.random()*6+4,
+                d: Math.random()*3+1,
+                color: colors[Math.floor(Math.random()*colors.length)],
+                tilt: Math.random()*10,
+                tiltSpeed: Math.random()*0.07+0.02
+            });
+        }
+
+        let running = true;
+        function draw(){
+            if(!running) return;
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            pieces.forEach(p=>{
+                ctx.beginPath();
+                ctx.ellipse(p.x,p.y,p.r,p.r*0.6,p.tilt*Math.PI/180,0,Math.PI*2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                p.y += p.d + Math.sin(p.tilt)*0.3;
+                p.x += Math.sin(p.tilt)*0.7;
+                p.tilt += p.tiltSpeed;
+                if(p.y > canvas.height + 20){ p.y = -20; p.x = Math.random()*canvas.width; }
+            });
+            requestAnimationFrame(draw);
+        }
+        draw();
+        setTimeout(()=>{ running=false; ctx.clearRect(0,0,canvas.width,canvas.height); canvas.style.display='none'; },7000);
+    }
+
+    // tecla R para reiniciar (opcional)
+    document.addEventListener('keydown', e => {
+        if(e.key==='r' || e.key==='R'){ resultArea.style.display='none'; startScreen.style.display='block'; app.style.display='none'; }
+    });
+</script>
+</body>
+</html>
